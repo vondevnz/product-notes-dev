@@ -5,27 +5,49 @@ import { authenticate } from "../shopify.server";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
 
-  const response = await admin.graphql(`
-      query {
-        shop {
-          name
+  const response = await admin.graphql(`#graphql
+      query getProducts {
+        products (first: 10, sortKey: CREATED_AT, reverse: true) {
+          nodes {
+            id
+            title
+            featuredMedia {
+              preview {
+                image {
+                  url
+                  altText
+                }
+              }
+            }
+          }
         }
       }
     `);
 
-  return await response.json();
+  const json = await response.json();
+
+  return { products: json?.data?.products?.nodes ?? [] };
 };
 
 
-export default function Index() {
-  const { data } = useLoaderData<typeof loader>();
+export default function ProductNote() {
+  const { products } = useLoaderData<typeof loader>();
 
   return (
     <s-page heading="Product Notes App">
-      <s-section heading="Notes">
-        <s-paragraph>
-          These are the notes for {data?.shop?.name}
-        </s-paragraph>
+      <s-section heading="First 10 Products">
+        {products?.map((product) => {
+          const image = product.featuredMedia?.preview?.image;
+
+          return (
+            <s-stack key={product.id} direction="inline" gap="base" alignItems="center">
+              {image && (
+                <s-thumbnail src={image.url} alt={image.altText || product.title} />
+              )}
+              <s-text>{product.title}</s-text>
+            </s-stack>
+          );
+        })}
       </s-section>
     </s-page>
   );
